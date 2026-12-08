@@ -38,6 +38,7 @@ from healthcareai_toolkit.clients import (
     MedImageInsightClient,
     MedImageInsightPremiumClient,
     MedImageParseClient,
+    MedImageParsePremiumClient,
     CxrReportGenClient,
     CxrReportGenPremiumClient,
     GigaPathClient,
@@ -253,6 +254,57 @@ def test_medimageparse_endpoint(quiet: bool = False) -> bool:
     except Exception as e:
         print(f"{Colors.RED}✗ Endpoint test failed: {str(e)}{Colors.END}")
         traceback.print_exc()
+        return False
+
+
+def test_medimageparse_premium_endpoint(quiet: bool = False) -> Optional[bool]:
+    """Test MIP Premium segmentation with several prompts in one request."""
+    print(f"\n{Colors.BLUE}Testing MedImageParse Premium endpoint...{Colors.END}")
+
+    if not settings.MIP_PREMIUM_ENDPOINT:
+        print(f"{Colors.YELLOW}SKIP MIP_PREMIUM_ENDPOINT not configured{Colors.END}")
+        return None
+
+    try:
+        client = MedImageParsePremiumClient()
+        test_image = os.path.join(
+            settings.DATA_ROOT, "segmentation-examples", "covid_1585.png"
+        )
+        if not os.path.isfile(test_image):
+            print(f"{Colors.RED}FAIL Test data not found at {test_image}{Colors.END}")
+            return False
+
+        prompts = ["left lung", "right lung", "COVID-19 infection"]
+        response = client.submit(image_list=[test_image], prompts=[prompts])
+        mask_logits = response[0]["mask_logits"]
+        existence_logit = response[0]["existence_logit"]
+        if (
+            mask_logits.ndim != 3
+            or mask_logits.shape[0] != len(prompts)
+            or existence_logit.shape != (len(prompts),)
+            or not np.isfinite(mask_logits).all()
+        ):
+            print(
+                f"{Colors.RED}FAIL Expected one mask and existence logit per prompt{Colors.END}"
+            )
+            return False
+
+        print(
+            f"{Colors.GREEN}PASS Endpoint returned {len(prompts)} mask logit maps{Colors.END}"
+        )
+        if not quiet:
+            for prompt, logits, existence in zip(prompts, mask_logits, existence_logit):
+                print(
+                    f"  {prompt}: shape={logits.shape}, "
+                    f"existence_logit={existence:.3f}, foreground_pixels={(logits > 0).sum()}"
+                )
+        return True
+
+    except Exception as error:
+        print(
+            f"{Colors.RED}FAIL Endpoint test failed ({type(error).__name__}); "
+            f"check configuration and inputs{Colors.END}"
+        )
         return False
 
 
@@ -493,6 +545,17 @@ def print_configuration():
         "  CXRREPORTGEN_PREMIUM_API_KEY:\n"
         f"    {'(set)' if settings.CXRREPORTGEN_PREMIUM_API_KEY else '(not set)'}"
     )
+    print(
+        f"  MIP_PREMIUM_ENDPOINT:\n    {settings.MIP_PREMIUM_ENDPOINT or '(not set)'}"
+    )
+    print(
+        "  MIP_PREMIUM_DEPLOYMENT_NAME:\n"
+        f"    {settings.MIP_PREMIUM_DEPLOYMENT_NAME or MedImageParsePremiumClient.DEFAULT_DEPLOYMENT_NAME}"
+    )
+    print(
+        "  MIP_PREMIUM_API_KEY:\n"
+        f"    {'(set)' if settings.MIP_PREMIUM_API_KEY else '(not set)'}"
+    )
 
     # Print Azure OpenAI configuration
     print(f"\n{Colors.PURPLE}Azure OpenAI Configuration:{Colors.END}")
@@ -526,7 +589,7 @@ Examples:
   healthcareai-test                        # Test all endpoints with detailed output
   healthcareai-test --models mi2           # Test only MedImageInsight
   healthcareai-test --models mi2,mip       # Test MedImageInsight and MedImageParse
-    healthcareai-test --models mi2-premium,cxr-premium  # Test premium endpoints
+    healthcareai-test --models mi2-premium,cxr-premium,mip-premium  # Test premium endpoints
   healthcareai-test --quiet                # Test with minimal output
         """,
     )
@@ -534,7 +597,7 @@ Examples:
     parser.add_argument(
         "--models",
         type=str,
-        help="Comma-delimited list of model endpoints to test. Options: mi2,mip,cxr,gpt,pgp,mi2-premium,cxr-premium. If not specified, tests all models.",
+        help="Comma-delimited list of model endpoints to test. Options: mi2,mip,cxr,gpt,pgp,mi2-premium,cxr-premium,mip-premium. If not specified, tests all models.",
     )
 
     parser.add_argument(
@@ -551,7 +614,16 @@ Examples:
         # Split by comma and strip whitespace
         selected_models = [model.strip().lower() for model in args.models.split(",")]
         # Validate model names
-        valid_models = {"mi2", "mip", "cxr", "gpt", "pgp", "mi2-premium", "cxr-premium"}
+        valid_models = {
+            "mi2",
+            "mip",
+            "cxr",
+            "gpt",
+            "pgp",
+            "mi2-premium",
+            "cxr-premium",
+            "mip-premium",
+        }
         invalid_models = set(selected_models) - valid_models
         if invalid_models:
             print(
@@ -569,6 +641,7 @@ Examples:
             "pgp",
             "mi2-premium",
             "cxr-premium",
+            "mip-premium",
         ]
 
     print(f"{Colors.BOLD}Healthcare AI Endpoint Tester{Colors.END}")
@@ -588,6 +661,9 @@ Examples:
 
     if "mip" in selected_models:
         test_results["mip"] = test_medimageparse_endpoint(args.quiet)
+
+    if "mip-premium" in selected_models:
+        test_results["mip-premium"] = test_medimageparse_premium_endpoint(args.quiet)
 
     if "cxr" in selected_models:
         test_results["cxr"] = test_cxrreportgen_endpoint(args.quiet)

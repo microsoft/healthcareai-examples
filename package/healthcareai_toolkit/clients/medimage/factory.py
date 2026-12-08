@@ -10,6 +10,7 @@ from .gigatime import GigaTimeClient
 from .medimageinsight import MedImageInsightClient
 from .medimageinsight_premium import MedImageInsightPremiumClient
 from .medimageparse import MedImageParseClient
+from .medimageparse_premium import MedImageParsePremiumClient
 
 
 _CLIENTS = {
@@ -21,7 +22,10 @@ _CLIENTS = {
         "opensource": CxrReportGenClient,
         "premium": CxrReportGenPremiumClient,
     },
-    "mip": {"opensource": MedImageParseClient, "premium": None},
+    "mip": {
+        "opensource": MedImageParseClient,
+        "premium": MedImageParsePremiumClient,
+    },
     "gigapath": {"opensource": GigaPathClient, "premium": None},
     "gigatime": {"opensource": GigaTimeClient, "premium": None},
 }

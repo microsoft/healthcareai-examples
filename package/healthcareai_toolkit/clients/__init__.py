@@ -9,5 +9,6 @@ from .medimage import (
     CxrReportGenClient,
     MedImageInsightPremiumClient,
     CxrReportGenPremiumClient,
+    MedImageParsePremiumClient,
     get_medimage_client,
 )

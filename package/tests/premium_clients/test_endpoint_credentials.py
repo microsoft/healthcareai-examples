@@ -15,6 +15,7 @@ def test_cli_displays_key_presence_only(toolkit, monkeypatch, capsys, key):
 
     monkeypatch.setattr(toolkit.settings, "MI2_PREMIUM_API_KEY", key)
     monkeypatch.setattr(toolkit.settings, "CXRREPORTGEN_PREMIUM_API_KEY", key)
+    monkeypatch.setattr(toolkit.settings, "MIP_PREMIUM_API_KEY", key)
     monkeypatch.setattr(
         test_endpoints,
         "defaultConfig",
@@ -27,6 +28,7 @@ def test_cli_displays_key_presence_only(toolkit, monkeypatch, capsys, key):
     for name in (
         "MI2_PREMIUM_API_KEY",
         "CXRREPORTGEN_PREMIUM_API_KEY",
+        "MIP_PREMIUM_API_KEY",
         "AZURE_OPENAI_API_KEY",
     ):
         assert f"{name}:\n    {expected}" in output

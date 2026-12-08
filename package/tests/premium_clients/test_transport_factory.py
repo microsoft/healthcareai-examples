@@ -114,7 +114,6 @@ def test_factory_rejects_unknown_model_and_variant(toolkit):
 @pytest.mark.parametrize(
     "model,client_name",
     [
-        ("mip", "MedImageParseClient"),
         ("gigapath", "GigaPathClient"),
         ("gigatime", "GigaTimeClient"),
     ],
@@ -140,14 +139,14 @@ def test_factory_opensource_only_unsupported_premium_and_missing_config(
 ):
     monkeypatch.setattr(toolkit.settings, "get", toolkit.forbidden)
     with pytest.raises(
-        ValueError, match="model 'mip' with variant 'premium' not supported"
+        ValueError, match="model 'gigapath' with variant 'premium' not supported"
     ):
-        toolkit.clients.get_medimage_client("mip", "premium")
-    setting = toolkit.clients.MedImageParseClient.ENDPOINT_NAME_SETTING
+        toolkit.clients.get_medimage_client("gigapath", "premium")
+    setting = toolkit.clients.GigaPathClient.ENDPOINT_NAME_SETTING
     get_setting = Mock(side_effect={setting: None}.__getitem__)
     monkeypatch.setattr(toolkit.settings, "get", get_setting)
     with pytest.raises(ValueError, match=f"^You must set {setting}\\.$"):
-        toolkit.clients.get_medimage_client("mip")
+        toolkit.clients.get_medimage_client("gigapath")
     get_setting.assert_called_once_with(setting)
 
 
@@ -215,6 +214,7 @@ def test_foundry_root_completion_preserves_query_and_fragment(toolkit, root):
     [
         ("MedImageInsightPremiumClient", "MedImageInsight-Premium"),
         ("CxrReportGenPremiumClient", "CxrReportGen-Premium"),
+        ("MedImageParsePremiumClient", "MedImageParse-Premium"),
     ],
 )
 def test_premium_deployment_defaults_and_overrides(
@@ -315,6 +315,17 @@ def test_mip_forwards_options_to_shared_base(toolkit, monkeypatch):
     retry_client.assert_called_once_with(
         retry_params={"retries": 2}, logger=client.logger
     )
+
+
+def test_mip_premium_accepts_regular_mip_options(toolkit):
+    client = toolkit.clients.MedImageParsePremiumClient(
+        ROOT, None, "pydicom", "ct-lung", {"task": "plugin"}, api_key="key"
+    )
+    assert client.endpoint_manager.target == ROOT + "/providers/microsoft/v1/inference"
+    assert client.image_reader.engine == "pydicom"
+    assert client.image_preprocessor.min_max == [-1000, 1000]
+    assert client.image_preprocessor.resize_size == 512
+    assert client.params == {"task": "plugin"}
 
 
 def test_aml_url_preserves_positional_options_without_management_setup(toolkit):
