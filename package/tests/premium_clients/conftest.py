@@ -6,7 +6,13 @@
 import socket
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+
+
+@pytest.fixture
+def image():
+    return np.arange(16 * 24, dtype=np.uint16).reshape(16, 24)
 
 
 @pytest.fixture(autouse=True)

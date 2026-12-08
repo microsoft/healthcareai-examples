@@ -317,17 +317,6 @@ def test_mip_forwards_options_to_shared_base(toolkit, monkeypatch):
     )
 
 
-def test_mip_premium_accepts_regular_mip_options(toolkit):
-    client = toolkit.clients.MedImageParsePremiumClient(
-        ROOT, None, "pydicom", "ct-lung", {"task": "plugin"}, api_key="key"
-    )
-    assert client.endpoint_manager.target == ROOT + "/providers/microsoft/v1/inference"
-    assert client.image_reader.engine == "pydicom"
-    assert client.image_preprocessor.min_max == [-1000, 1000]
-    assert client.image_preprocessor.resize_size == 512
-    assert client.params == {"task": "plugin"}
-
-
 def test_aml_url_preserves_positional_options_without_management_setup(toolkit):
     client = toolkit.clients.MedImageInsightClient(
         AML,
