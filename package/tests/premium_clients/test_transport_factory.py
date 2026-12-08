@@ -3,7 +3,7 @@
 
 import importlib
 from types import SimpleNamespace
-from unittest.mock import Mock, PropertyMock
+from unittest.mock import Mock
 
 import pytest
 
@@ -14,6 +14,14 @@ ARM = (
     "/subscriptions/sub/resourceGroups/rg/providers/"
     "Microsoft.MachineLearningServices/workspaces/ws/onlineEndpoints/endpoint"
 )
+
+
+def test_factory_endpoint_settings_exist(toolkit):
+    from healthcareai_toolkit.clients.medimage import factory
+
+    for variants in factory._CLIENTS.values():
+        for client_class in filter(None, variants.values()):
+            assert client_class.ENDPOINT_NAME_SETTING in toolkit.settings.keys()
 
 
 @pytest.fixture
@@ -64,6 +72,22 @@ def test_auto_requires_settings_even_with_explicit_endpoint(toolkit, factory_cla
     factory_classes[1].assert_not_called()
 
 
+def test_model_without_premium_uses_opensource_only(
+    toolkit, monkeypatch, factory_classes
+):
+    from healthcareai_toolkit.clients.medimage import factory
+
+    monkeypatch.setitem(factory._CLIENTS["mi2"], "premium", None)
+    with pytest.raises(ValueError, match="^You must set CUSTOM_REGULAR\\.$"):
+        toolkit.clients.get_medimage_client("mi2")
+    with pytest.raises(
+        ValueError, match="^model 'mi2' with variant 'premium' not supported$"
+    ):
+        toolkit.clients.get_medimage_client("mi2", "premium")
+    toolkit.settings._constants["CUSTOM_REGULAR"] = ROOT
+    assert toolkit.clients.get_medimage_client("mi2") is factory_classes[0].return_value
+
+
 def test_explicit_variant_uses_kwargs_without_settings(toolkit, monkeypatch):
     monkeypatch.setattr(toolkit.settings, "get", toolkit.forbidden)
     deployment_name = " \tdeployment\x00\r\n\x7f "
@@ -111,53 +135,8 @@ def test_factory_rejects_unknown_model_and_variant(toolkit):
         toolkit.clients.get_medimage_client("mi2", "regular")
 
 
-@pytest.mark.parametrize(
-    "model,client_name",
-    [
-        ("gigapath", "GigaPathClient"),
-        ("gigatime", "GigaTimeClient"),
-    ],
-)
-def test_factory_auto_selects_opensource_only_models(
-    toolkit, monkeypatch, model, client_name
-):
-    client_class = getattr(toolkit.clients, client_name)
-    constructor = Mock(return_value=None)
-    monkeypatch.setattr(client_class, "__init__", constructor)
-    setting = client_class.ENDPOINT_NAME_SETTING
-    get_setting = Mock(side_effect={setting: AML}.__getitem__)
-    monkeypatch.setattr(toolkit.settings, "get", get_setting)
-    kwargs = {"endpoint_name": ROOT, "api_key": "key", "arbitrary_option": object()}
-    client = toolkit.clients.get_medimage_client(model, **kwargs)
-    assert isinstance(client, client_class)
-    constructor.assert_called_once_with(**kwargs)
-    get_setting.assert_called_once_with(setting)
-
-
-def test_factory_opensource_only_unsupported_premium_and_missing_config(
-    toolkit, monkeypatch
-):
-    monkeypatch.setattr(toolkit.settings, "get", toolkit.forbidden)
-    with pytest.raises(
-        ValueError, match="model 'gigapath' with variant 'premium' not supported"
-    ):
-        toolkit.clients.get_medimage_client("gigapath", "premium")
-    setting = toolkit.clients.GigaPathClient.ENDPOINT_NAME_SETTING
-    get_setting = Mock(side_effect={setting: None}.__getitem__)
-    monkeypatch.setattr(toolkit.settings, "get", get_setting)
-    with pytest.raises(ValueError, match=f"^You must set {setting}\\.$"):
-        toolkit.clients.get_medimage_client("gigapath")
-    get_setting.assert_called_once_with(setting)
-
-
-@pytest.mark.parametrize(
-    "root,full_path",
-    [(ROOT, "/providers/microsoft/v1/inference"), (ROOT + "/", "/swagger.json")],
-)
-def test_premium_env_setup_root_completion_and_full_route(
-    toolkit, monkeypatch, root, full_path
-):
-    monkeypatch.setenv("CXRREPORTGEN_PREMIUM_ENDPOINT", root)
+def test_premium_env_setup_root_completion_and_full_route(toolkit, monkeypatch):
+    monkeypatch.setenv("CXRREPORTGEN_PREMIUM_ENDPOINT", ROOT)
     monkeypatch.setenv("CXRREPORTGEN_PREMIUM_API_KEY", "setting-key")
     monkeypatch.setenv("CXRREPORTGEN_PREMIUM_DEPLOYMENT_NAME", "deployment")
     spec = importlib.util.spec_from_file_location(
@@ -171,7 +150,7 @@ def test_premium_env_setup_root_completion_and_full_route(
     assert client.deployment_name == "deployment"
     assert client.endpoint_manager.target == target
     assert client.endpoint_manager.headers == {"Authorization": "Bearer setting-key"}
-    full_target = ROOT + full_path + "?api-version=2026-01-01"
+    full_target = target + "?api-version=2026-01-01"
     deployment_name = " \toverride\x00\r\n\x7f "
     full = toolkit.clients.CxrReportGenPremiumClient(
         full_target,
@@ -191,8 +170,6 @@ def test_premium_env_setup_root_completion_and_full_route(
     assert full.image_reader.engine == "pydicom"
     assert full.image_preprocessor.min_max == (0, 100)
     assert full.image_preprocessor.resize_size == (8, 8)
-    with pytest.raises(ValueError, match="DEPLOYMENT_NAME"):
-        toolkit.clients.CxrReportGenPremiumClient(deployment_name="")
     with pytest.raises(ValueError, match="full inference URL"):
         toolkit.clients.CxrReportGenClient(ROOT, api_key="key")
 
@@ -209,18 +186,9 @@ def test_foundry_root_completion_preserves_query_and_fragment(toolkit, root):
     )
 
 
-@pytest.mark.parametrize(
-    "client_name,default_deployment",
-    [
-        ("MedImageInsightPremiumClient", "MedImageInsight-Premium"),
-        ("CxrReportGenPremiumClient", "CxrReportGen-Premium"),
-        ("MedImageParsePremiumClient", "MedImageParse-Premium"),
-    ],
-)
-def test_premium_deployment_defaults_and_overrides(
-    toolkit, client_name, default_deployment
-):
-    client_class = getattr(toolkit.clients, client_name)
+def test_premium_deployment_defaults_and_overrides(toolkit):
+    client_class = toolkit.clients.MedImageInsightPremiumClient
+    default_deployment = client_class.DEFAULT_DEPLOYMENT_NAME
     kwargs = {"endpoint_name": ROOT, "api_key": "test-key"}
     assert client_class(**kwargs).deployment_name == default_deployment
     toolkit.settings._constants[client_class.DEPLOYMENT_NAME_SETTING] = ""

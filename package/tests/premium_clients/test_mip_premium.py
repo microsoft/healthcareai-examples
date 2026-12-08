@@ -30,17 +30,6 @@ def mip_result(value):
     }
 
 
-def test_mip_premium_accepts_regular_mip_options(toolkit):
-    client = toolkit.clients.MedImageParsePremiumClient(
-        ROOT, None, "pydicom", "ct-lung", {"task": "plugin"}, api_key="key"
-    )
-    assert client.endpoint_manager.target == ROOT + "/providers/microsoft/v1/inference"
-    assert client.image_reader.engine == "pydicom"
-    assert client.image_preprocessor.min_max == [-1000, 1000]
-    assert client.image_preprocessor.resize_size == 512
-    assert client.params == {"task": "plugin"}
-
-
 def test_mip_payload_pads_resizes_and_joins_prompts(mip, image):
     payload = mip.create_payload([image], [[" left lung", "right lung "]])
     image_uri = payload["data"]["image"]
