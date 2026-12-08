@@ -3,14 +3,13 @@
 
 import numpy as np
 
-from healthcareai_toolkit import settings
-
+from .medimagebase import PremiumDeploymentMixin
 from .medimageparse import MedImageParseClient
 
 PROMPT_SEPARATOR = "[SEP]"
 
 
-class MedImageParsePremiumClient(MedImageParseClient):
+class MedImageParsePremiumClient(PremiumDeploymentMixin, MedImageParseClient):
     """Segment one 2D image with one or more text prompts per request.
 
     Uses the regular image_list/prompts argument names, constructor options, and
@@ -35,19 +34,6 @@ class MedImageParsePremiumClient(MedImageParseClient):
     API_PATH = "/providers/microsoft/v1/inference"
     default_normalization = {"percentiles": (0.005, 0.995)}
     default_transform = {"pad_to_square": True, "resize_size": 512}
-
-    def __init__(self, *args, deployment_name=None, **kwargs):
-        if deployment_name is None:
-            deployment_name = (
-                settings.get(self.DEPLOYMENT_NAME_SETTING)
-                or self.DEFAULT_DEPLOYMENT_NAME
-            )
-        if deployment_name is None or deployment_name == "":
-            raise ValueError(
-                f"Set {self.DEPLOYMENT_NAME_SETTING} or pass deployment_name."
-            )
-        self.deployment_name = deployment_name
-        super().__init__(*args, **kwargs)
 
     def _validate_kwargs(self, image_list=None, prompts=None):
         for name, value in (("image_list", image_list), ("prompts", prompts)):

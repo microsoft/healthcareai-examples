@@ -22,6 +22,30 @@ def read_file_to_bytes(file):
         return f.read()
 
 
+class PremiumDeploymentMixin:
+    """Resolve the Foundry deployment name that premium clients send as model.
+
+    An explicit deployment_name wins; otherwise the class setting, then the
+    class default. An empty explicit name is an error.
+    """
+
+    DEPLOYMENT_NAME_SETTING = None
+    DEFAULT_DEPLOYMENT_NAME = None
+
+    def __init__(self, *args, deployment_name=None, **kwargs):
+        if deployment_name is None:
+            deployment_name = (
+                settings.get(self.DEPLOYMENT_NAME_SETTING)
+                or self.DEFAULT_DEPLOYMENT_NAME
+            )
+        if deployment_name is None or deployment_name == "":
+            raise ValueError(
+                f"Set {self.DEPLOYMENT_NAME_SETTING} or pass deployment_name."
+            )
+        self.deployment_name = deployment_name
+        super().__init__(*args, **kwargs)
+
+
 class MedImageBaseClient(ABC):
 
     default_engine = "sitk"

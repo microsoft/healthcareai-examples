@@ -1,12 +1,10 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
-from healthcareai_toolkit import settings
-
-from .medimagebase import MedImageBaseClient
+from .medimagebase import MedImageBaseClient, PremiumDeploymentMixin
 
 
-class MedImageInsightPremiumClient(MedImageBaseClient):
+class MedImageInsightPremiumClient(PremiumDeploymentMixin, MedImageBaseClient):
     """Embed one image, text, or text file per request.
 
     Accepts one nonempty singleton list or tuple via image_list, text_list, or
@@ -28,19 +26,6 @@ class MedImageInsightPremiumClient(MedImageBaseClient):
         "resize_size": (480, 480),
         "resize_edge": False,
     }
-
-    def __init__(self, *args, deployment_name=None, **kwargs):
-        if deployment_name is None:
-            deployment_name = (
-                settings.get(self.DEPLOYMENT_NAME_SETTING)
-                or self.DEFAULT_DEPLOYMENT_NAME
-            )
-        if deployment_name is None or deployment_name == "":
-            raise ValueError(
-                f"Set {self.DEPLOYMENT_NAME_SETTING} or pass deployment_name."
-            )
-        self.deployment_name = deployment_name
-        super().__init__(*args, **kwargs)
 
     def _validate_kwargs(self, image_list=None, text_list=None, text_file_list=None):
         inputs = [value for value in (image_list, text_list, text_file_list) if value]

@@ -1,12 +1,10 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
-from healthcareai_toolkit import settings
-
-from .medimagebase import MedImageBaseClient
+from .medimagebase import MedImageBaseClient, PremiumDeploymentMixin
 
 
-class CxrReportGenPremiumClient(MedImageBaseClient):
+class CxrReportGenPremiumClient(PremiumDeploymentMixin, MedImageBaseClient):
     """Generate draft findings for one frontal study, optionally with a paired prior.
 
     Uses the regular frontal_image/clinical argument names. Singleton lists are
@@ -31,19 +29,6 @@ class CxrReportGenPremiumClient(MedImageBaseClient):
         "text_normalize_whitespace",
         "text_normalize_strip",
     }
-
-    def __init__(self, *args, deployment_name=None, **kwargs):
-        if deployment_name is None:
-            deployment_name = (
-                settings.get(self.DEPLOYMENT_NAME_SETTING)
-                or self.DEFAULT_DEPLOYMENT_NAME
-            )
-        if deployment_name is None or deployment_name == "":
-            raise ValueError(
-                f"Set {self.DEPLOYMENT_NAME_SETTING} or pass deployment_name."
-            )
-        self.deployment_name = deployment_name
-        super().__init__(*args, **kwargs)
 
     def _validate_kwargs(
         self,
